@@ -1,1 +1,44 @@
 """Main MCP server implementation for the Deep Research Agent."""
+
+import logging
+
+from fastmcp import FastMCP
+
+from research.config.settings import get_settings
+from research.utils.logging import setup_logging
+
+logger = logging.getLogger(__name__)
+
+
+def create_mcp_server() -> FastMCP:
+    """Construct and return the FastMCP server instance.
+
+    Tool, resource, and prompt routers will be wired in here once
+    the corresponding modules exist.
+
+    Returns:
+        A configured FastMCP instance.
+    """
+    settings = get_settings()
+    mcp = FastMCP(name=settings.server_name, version=settings.version)
+
+    # TODO(#002): register_mcp_tools(mcp)
+    # TODO(#007): register_mcp_resources(mcp)
+    # TODO(#010): register_mcp_prompts(mcp)
+
+    return mcp
+
+
+# Initialise logging and create the module-level server object that
+# fastmcp run src/research/server.py discovers automatically.
+setup_logging(level=get_settings().log_level)
+logger.info(
+    "%s v%s starting up",
+    get_settings().server_name,
+    get_settings().version,
+)
+
+mcp = create_mcp_server()
+
+if __name__ == "__main__":
+    mcp.run()
