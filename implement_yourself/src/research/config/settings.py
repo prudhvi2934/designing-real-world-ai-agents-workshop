@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     # Gemini models
     gemini_model: str = "gemini-3-flash-preview"
     youtube_transcription_model: str = "gemini-3-flash-preview"
+    # Grounded-search calls require Google Search tool support; use a model
+    # that has confirmed quota for that feature on the free tier.
+    gemini_search_model: str = "gemini-2.5-flash"
 
     # API keys
     google_api_key: SecretStr = Field(alias="GOOGLE_API_KEY")

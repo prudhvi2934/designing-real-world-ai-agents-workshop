@@ -1,5 +1,20 @@
 """Prompt templates for the Deep Research Agent."""
 
+PROMPT_RESEARCH = """You are an expert research assistant. Provide a detailed, \
+well-sourced answer to the following query.
+
+Query: {query}
+
+Instructions:
+1. Give a comprehensive answer covering the most important aspects of the topic.
+2. Cite your sources inline where applicable (e.g. [Source: <title>]).
+3. Structure your response with clear sections using Markdown headings.
+4. Include specific facts, figures, and examples where relevant.
+5. Conclude with a brief summary of the key takeaways.
+
+Begin your research answer now:
+"""
+
 PROMPT_YOUTUBE_TRANSCRIPTION = """You are a professional video transcription assistant. \
 Your task is to produce a complete, high-quality transcript of the YouTube video provided.
 
