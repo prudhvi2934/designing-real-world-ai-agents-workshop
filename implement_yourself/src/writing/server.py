@@ -1,1 +1,42 @@
 """Main MCP server implementation for the LinkedIn Writer."""
+
+import logging
+
+from fastmcp import FastMCP
+
+from writing.config.settings import get_settings
+from writing.utils.logging import setup_logging
+
+logger = logging.getLogger(__name__)
+
+
+def create_mcp_server() -> FastMCP:
+    """Construct and return the FastMCP server instance.
+
+    Tool, resource, and prompt routers will be wired in here once
+    the corresponding modules exist.
+
+    Returns:
+        A configured FastMCP instance.
+    """
+    settings = get_settings()
+    mcp = FastMCP(name=settings.server_name, version=settings.version)
+    # register_mcp_tools(mcp) — wired in #011
+    # register_mcp_resources(mcp) — wired in #017
+    # register_mcp_prompts(mcp) — wired in #016
+    return mcp
+
+
+# Initialise logging and create the module-level server object that
+# fastmcp run src/writing/server.py discovers automatically.
+setup_logging(level=get_settings().log_level)
+logger.info(
+    "%s v%s starting up",
+    get_settings().server_name,
+    get_settings().version,
+)
+
+mcp = create_mcp_server()
+
+if __name__ == "__main__":
+    mcp.run()
