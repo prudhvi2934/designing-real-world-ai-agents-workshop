@@ -24,8 +24,8 @@ class Settings(BaseSettings):
     log_level: int = Field(default=logging.INFO, alias="LOG_LEVEL")
 
     # Gemini models
-    writer_model: str = "gemini-3-flash-preview"
-    reviewer_model: str = "gemini-3-flash-preview"
+    writer_model: str = "gemini-2.5-flash"
+    reviewer_model: str = "gemini-2.5-flash"
     image_model: str = "gemini-2.5-flash-image"
 
     # Workflow settings

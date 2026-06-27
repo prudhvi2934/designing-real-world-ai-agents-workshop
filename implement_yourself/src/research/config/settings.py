@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     log_level: int = Field(default=logging.INFO, alias="LOG_LEVEL")
 
     # Gemini models
-    gemini_model: str = "gemini-3-flash-preview"
+    gemini_model: str = "gemini-2.5-flash"
     youtube_transcription_model: str = "gemini-3-flash-preview"
     # Grounded-search calls require Google Search tool support; use a model
     # that has confirmed quota for that feature on the free tier.
