@@ -25,7 +25,7 @@ class Settings(BaseSettings):
 
     # Gemini models
     gemini_model: str = "gemini-3-flash-preview"
-    youtube_transcription_model: str = "gemini-3.1-pro-preview"
+    youtube_transcription_model: str = "gemini-3-flash-preview"
 
     # API keys
     google_api_key: SecretStr = Field(alias="GOOGLE_API_KEY")
