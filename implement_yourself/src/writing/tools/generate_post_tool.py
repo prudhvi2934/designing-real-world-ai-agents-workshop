@@ -1,11 +1,17 @@
 """generate_post tool implementation for the LinkedIn Writer MCP server."""
 
+import json
 import logging
 from pathlib import Path
 from typing import Any
 
 from writing.app.generate_post import generate_post
-from writing.config.constants import GUIDELINE_FILE, POST_FILE, RESEARCH_FILE
+from writing.config.constants import (
+    GUIDELINE_FILE,
+    MEMORY_FOLDER,
+    POST_FILE,
+    RESEARCH_FILE,
+)
 from writing.config.settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -16,9 +22,14 @@ async def generate_post_tool(
 ) -> dict[str, Any]:
     """Generate a LinkedIn post from guideline.md and research.md in working_dir.
 
+    Runs an initial write_post followed by num_reviews review/edit cycles.
+    Intermediate versions are written as post_N.md and review results as
+    .memory/reviews_N.json (unless delete_iterations=True).
+
     Args:
         working_dir: Directory containing guideline.md and research.md.
-        delete_iterations: If True, skip writing intermediate post_N.md files.
+        delete_iterations: If True, skip writing intermediate post_N.md files
+            and reviews_N.json files (only post.md is written).
 
     Returns:
         A dict with status, review_iterations, output_path, message, and post content.
@@ -43,16 +54,28 @@ async def generate_post_tool(
     guideline = guideline_path.read_text(encoding="utf-8")
     research = research_path.read_text(encoding="utf-8")
 
-    # Step 3: Generate the post
+    # Step 3: Generate the post (with review/edit loop)
     logger.info("Generating LinkedIn post in working_dir=%s", working_dir)
     result = await generate_post(guideline=guideline, research=research)
 
-    # Step 4: If delete_iterations is False, write each version to post_N.md
+    # Step 4: If delete_iterations is False, write each version and review to disk
     if not delete_iterations:
+        # Write post_N.md for each version
         for idx, version in enumerate(result.versions):
             version_path = working_path / f"post_{idx}.md"
             version_path.write_text(version.content, encoding="utf-8")
             logger.info("Wrote iteration file: %s", version_path)
+
+        # Write reviews_N.json for each review iteration
+        memory_dir = working_path / MEMORY_FOLDER
+        memory_dir.mkdir(parents=True, exist_ok=True)
+        for idx, reviews_result in enumerate(result.reviews):
+            reviews_path = memory_dir / f"reviews_{idx + 1}.json"
+            reviews_data = [r.model_dump() for r in reviews_result.reviews]
+            reviews_path.write_text(
+                json.dumps(reviews_data, indent=2), encoding="utf-8"
+            )
+            logger.info("Wrote reviews file: %s", reviews_path)
 
     # Step 5: Always write the final post to post.md
     post_path = working_path / POST_FILE
