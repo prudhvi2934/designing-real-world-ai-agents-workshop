@@ -8,6 +8,7 @@ import google.genai as genai
 from pydantic import BaseModel
 
 from research.config.settings import get_settings
+from research.utils.opik_utils import track_genai_client
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +21,8 @@ def get_client() -> genai.Client:
         A google.genai.Client configured with the project's API key.
     """
     settings = get_settings()
-    return genai.Client(api_key=settings.google_api_key.get_secret_value())
+    client = genai.Client(api_key=settings.google_api_key.get_secret_value())
+    return track_genai_client(client)
 
 
 async def call_gemini(
