@@ -173,6 +173,16 @@ class DatasetExamples(BaseModel):
         return "\n\n".join(parts)
 
 
+class LabeledSample(BaseModel):
+    """A dataset entry with both a ground-truth post and a generated post, labeled."""
+
+    slug: str
+    ground_truth: str
+    generated: str
+    label: Label
+    critique: str
+
+
 def load_dataset() -> list[DatasetEntry]:
     """Load all dataset entries from the index.yaml file.
 
@@ -260,3 +270,51 @@ def load_examples() -> DatasetExamples:
         len(media_examples),
     )
     return DatasetExamples(post_examples=post_examples, media_examples=media_examples)
+
+
+def load_labeled_samples(label_filter: Label | None = None) -> list[LabeledSample]:
+    """Load all dataset entries that carry both a label and a critique.
+
+    Pairs the human-written ground-truth post with the LLM-generated post so
+    downstream evaluation can compare judge predictions against known labels.
+
+    Args:
+        label_filter: If provided, only return samples matching this label.
+
+    Returns:
+        A list of LabeledSample objects.
+    """
+    samples: list[LabeledSample] = []
+
+    for entry in load_dataset():
+        if entry.label is None or entry.critique is None:
+            continue
+        if label_filter is not None and entry.label != label_filter:
+            continue
+
+        try:
+            ground_truth = entry.post_content(DATASET_DIR)
+            generated = entry.generated_content(DATASET_DIR)
+        except FileNotFoundError as exc:
+            logger.warning("Skipping labeled sample for %s: %s", entry.slug, exc)
+            continue
+
+        if not ground_truth or not generated:
+            logger.warning(
+                "Skipping labeled sample for %s: empty ground truth or generated post",
+                entry.slug,
+            )
+            continue
+
+        samples.append(
+            LabeledSample(
+                slug=entry.slug,
+                ground_truth=ground_truth,
+                generated=generated,
+                label=entry.label,
+                critique=entry.critique,
+            )
+        )
+
+    logger.info("Loaded %d labeled samples", len(samples))
+    return samples
