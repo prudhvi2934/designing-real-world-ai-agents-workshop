@@ -1,12 +1,14 @@
-"""Offline evaluation harness: judge alignment against expert labels via F1."""
+"""Offline and online evaluation harnesses for the LLM judge."""
 
+import asyncio
 import logging
 from typing import Any
 
 from opik import evaluation
 from opik.evaluation.test_result import TestResult
 
-from writing.evals.dataset import upload_dataset_to_opik
+from writing.app.generate_post import generate_post
+from writing.evals.dataset import upload_dataset_to_opik, upload_online_dataset_to_opik
 from writing.evals.metric import BinaryLLMJudgeMetric
 
 logger = logging.getLogger(__name__)
@@ -128,4 +130,87 @@ def run_evaluation(
 
     f1 = _compute_f1(result.test_results)
     logger.info("Evaluation complete for split '%s': F1=%.3f", split, f1)
+    return f1
+
+
+def _online_task(sample: dict[str, Any]) -> dict[str, Any]:
+    """Generate a post on the fly and map it into the metric's scoring inputs.
+
+    Runs the full evaluator-optimizer writing workflow synchronously (via a
+    fresh event loop) so it can be called from Opik's worker threads.
+
+    Args:
+        sample: The raw dataset item as stored in Opik (guideline + research,
+            no pre-generated post).
+
+    Returns:
+        A dict with the "guideline", "research", and "output" keys expected
+        by `BinaryLLMJudgeMetric.score(...)`.
+    """
+    guideline = sample["guideline"]
+    research = sample.get("research", "")
+    logger.info("Generating post for: %s...", sample.get("slug", "unknown"))
+    result = asyncio.run(generate_post(guideline, research))
+    logger.info("Generated %d chars", len(result.post.content))
+    return {
+        "guideline": guideline,
+        "research": research,
+        "output": result.post.content,
+    }
+
+
+def run_online_evaluation(
+    split: str = "online_test",
+    workers: int = 1,
+    nb_samples: int | None = None,
+) -> float | None:
+    """Generate posts on the fly and judge them (online evaluation).
+
+    Uploads the guideline-only (online) split to Opik, generates each post
+    live via the writing workflow, and scores it with `BinaryLLMJudgeMetric`.
+    For the `online_test` split — which has no expert labels — F1 is not
+    computed; the goal is to surface samples for human review in the Opik
+    UI. For other splits with labels, F1 is computed identically to
+    `run_evaluation`.
+
+    Args:
+        split: The dataset scope to evaluate (e.g. "online_test").
+        workers: Number of parallel evaluation threads. Defaults to 1
+            because generation is heavy (full evaluator-optimizer loop per
+            sample); raising it linearly increases Gemini API spend.
+        nb_samples: Optional cap on the number of items to evaluate.
+
+    Returns:
+        The F1 score between judge predictions and expert labels, or None
+        if the split has no expert labels (e.g. "online_test").
+    """
+    dataset = upload_online_dataset_to_opik(split)
+    metric = BinaryLLMJudgeMetric()
+
+    experiment_config = {
+        "mode": "online",
+        "split": split,
+        "metric": metric.name,
+        "model": metric._model,
+    }
+
+    result = evaluation.evaluate(
+        dataset=dataset,
+        task=_online_task,
+        scoring_metrics=[metric],
+        experiment_config=experiment_config,
+        task_threads=workers,
+        nb_samples=nb_samples,
+    )
+
+    logger.info("Opik experiment URL: %s", result.experiment_url)
+
+    if split == "online_test":
+        logger.info(
+            "Skipping F1 computation for online_test — no expert labels available."
+        )
+        return None
+
+    f1 = _compute_f1(result.test_results)
+    logger.info("Online evaluation complete for split '%s': F1=%.3f", split, f1)
     return f1
